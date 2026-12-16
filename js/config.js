@@ -6,4 +6,4 @@
    (Set the file to "Anyone with the link — Viewer" in Drive first.)
    Every "Résumé / Download" button on the site will download it.
    ============================================================ */
-window.RESUME_URL = "https://drive.google.com/file/d/1OhU_i53rX2t4v3ixuf2mCREYtb3bXgA1/view?usp=share_link";
+window.RESUME_URL = "https://drive.google.com/file/d/18Ymu4VMfiQd7sbg83soj4uIjuUEwGdnW/view?usp=share_link";
