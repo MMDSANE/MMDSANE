@@ -1,7 +1,6 @@
 (function () {
   'use strict';
   var d = document, root = d.documentElement;
-  root.classList.add('js');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
   var $ = function (s, c) { return (c || d).querySelector(s); };
@@ -47,70 +46,14 @@
   }
   tick(); setInterval(tick, 20000);
 
-  /* ---------- Header, progress ---------- */
-  var header = $('.header'), progress = $('.progress'), raf = false;
-  function onScroll() {
-    var sy = window.scrollY, max = root.scrollHeight - window.innerHeight;
-    header.classList.toggle('is-solid', sy > 30);
-    progress.style.transform = 'scaleX(' + (max > 0 ? sy / max : 0) + ')';
-    raf = false;
-  }
-  window.addEventListener('scroll', function () { if (!raf) { raf = true; requestAnimationFrame(onScroll); } }, { passive: true });
-  onScroll();
-
   /* ---------- Mobile menu ---------- */
-  var btn = $('#menuBtn');
+  var menuBtn = $('#menuBtn');
   function setMenu(open) {
     d.body.classList.toggle('menu-open', open);
-    btn.setAttribute('aria-expanded', String(open));
-    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    d.body.style.overflow = open ? 'hidden' : '';
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   }
-  btn.addEventListener('click', function () { setMenu(!d.body.classList.contains('menu-open')); });
-  $$('#nav a').forEach(function (a) { a.addEventListener('click', function () { setMenu(false); }); });
-  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
-  window.addEventListener('resize', function () { if (window.innerWidth > 900) setMenu(false); });
-
-  /* ---------- Reveal + active nav ---------- */
-  function ready() { root.classList.add('is-ready'); }
-  if (d.fonts && d.fonts.ready) { d.fonts.ready.then(function () { setTimeout(ready, 60); }); setTimeout(ready, 900); } else { ready(); }
-
-  var revs = $$('.reveal');
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
-    }, { threshold: 0.1, rootMargin: '0px 0px -5% 0px' });
-    revs.forEach(function (el) { io.observe(el); });
-  } else { revs.forEach(function (el) { el.classList.add('is-in'); }); }
-
-  var navMap = {}, navLinks = $$('#nav a');
-  navLinks.forEach(function (a) { navMap[a.getAttribute('href').slice(1)] = a; });
-  if ('IntersectionObserver' in window) {
-    var so = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (e.isIntersecting) {
-          navLinks.forEach(function (a) { a.classList.remove('is-active'); });
-          if (navMap[e.target.id]) navMap[e.target.id].classList.add('is-active');
-        }
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    Object.keys(navMap).forEach(function (id) { var s = d.getElementById(id); if (s) so.observe(s); });
-  }
-
-  /* ---------- Work accordion ---------- */
-  function setRow(row, open) {
-    row.classList.toggle('is-open', open);
-    var b = $('.row__head', row); if (b) b.setAttribute('aria-expanded', String(open));
-  }
-  $$('.row__head').forEach(function (h) {
-    h.addEventListener('click', function () { var row = h.parentNode; setRow(row, !row.classList.contains('is-open')); });
-  });
-  d.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a[href^="#case-"]');
-    if (!a) return;
-    var row = d.getElementById(a.getAttribute('href').slice(1));
-    if (row && row.classList.contains('row')) setRow(row, true);
-  });
+  menuBtn.addEventListener('click', function () { setMenu(!d.body.classList.contains('menu-open')); });
 
   /* ---------- Résumé links ---------- */
   function driveDownload(u) {
@@ -127,15 +70,256 @@
   });
 
   /* ---------- Copy email ---------- */
-  var copyBtn = $('#copyBtn');
-  copyBtn.addEventListener('click', function () {
+  $('#copyBtn').addEventListener('click', function () {
     var done = function () { toast(lang === 'fa' ? 'ایمیل کپی شد' : 'Email copied'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(EMAIL).then(done, fallback); else fallback();
     function fallback() {
-      var t = d.createElement('textarea'); t.value = EMAIL; t.style.position = 'fixed'; t.style.opacity = '0'; d.body.appendChild(t); t.select();
+      var t = d.createElement('textarea'); t.value = EMAIL; t.style.cssText = 'position:fixed;opacity:0'; d.body.appendChild(t); t.select();
       try { d.execCommand('copy'); done(); } catch (e) {} d.body.removeChild(t);
     }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(EMAIL).then(done, fallback); else fallback();
   });
+
+  /* ---------- Tabs (projects, experience) ---------- */
+  $$('[role="tablist"]').forEach(function (list) {
+    if (list.classList.contains('tabs')) return; /* trace tabs are handled below */
+    var tabs = $$('[role="tab"]', list);
+    function sel(t, focus) {
+      tabs.forEach(function (x) {
+        var on = x === t;
+        x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1;
+        var p = d.getElementById(x.getAttribute('aria-controls')); if (p) p.classList.toggle('is-on', on);
+      });
+      if (focus) t.focus();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { sel(t); });
+      t.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault(); e.stopPropagation();
+          sel(tabs[(i + (e.key === 'ArrowDown' ? 1 : tabs.length - 1)) % tabs.length], true);
+        }
+      });
+    });
+  });
+  function selectCase(id) { var t = d.getElementById('tab-' + id); if (t) t.click(); }
+
+  /* ============================================================
+     The map: stations, camera, wires
+     ============================================================ */
+  var world = $('#world'), grid = $('#bgGrid'), wireG = $('#wireG'), packet = $('#packet');
+  var sts = $$('.station'), N = sts.length;
+  var HASH = ['', 'work', 'trace', 'about', 'experience', 'contact'];
+  var ROUTE = ['/', '/work', '/trace', '/about', '/experience', '/contact'];
+  var routeEl = $('#route'), railLis = $$('#rail li'), navLinks = $$('#nav a');
+  var prevBtn = $('#prevBtn'), nextBtn = $('#nextBtn'), mapBtn = $('#mapBtn');
+  var W = 0, H = 0, P = [], C = [], portrait = false, fitS = .14, ovC = [0, 0], paths = [], lens = [];
+  var cam = { x: 0, y: 0, s: 1 }, cur = 0, busy = false, overview = false;
+
+  for (var pi = 0; pi < N - 1; pi++) {
+    var pe = d.createElementNS('http://www.w3.org/2000/svg', 'path'); wireG.appendChild(pe); paths.push(pe);
+  }
+
+  function apply() {
+    var tx = W / 2 - cam.s * cam.x, ty = H / 2 - cam.s * cam.y;
+    world.style.transform = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + cam.s.toFixed(4) + ')';
+    grid.style.setProperty('--gx', ((tx * .5) % 32).toFixed(1) + 'px');
+    grid.style.setProperty('--gy', ((ty * .5) % 32).toFixed(1) + 'px');
+  }
+  function snap() {
+    if (overview) { cam.x = ovC[0]; cam.y = ovC[1]; cam.s = fitS; } else { cam.x = C[cur][0]; cam.y = C[cur][1]; cam.s = 1; }
+    apply();
+  }
+  function layout() {
+    W = window.innerWidth; H = window.innerHeight; portrait = H > W * 1.05;
+    var U = portrait
+      ? [[0, 0], [.16, 1.34], [-.12, 2.68], [.14, 4.02], [-.1, 5.36], [.12, 6.7]]
+      : [[0, 0], [1.32, .6], [2.64, -.14], [3.96, .56], [5.28, -.1], [6.6, .5]];
+    P = U.map(function (u) { return [Math.round(u[0] * W), Math.round(u[1] * H)]; });
+    C = P.map(function (p) { return [p[0] + W / 2, p[1] + H / 2]; });
+    sts.forEach(function (s, i) { s.style.width = W + 'px'; s.style.height = H + 'px'; s.style.left = P[i][0] + 'px'; s.style.top = P[i][1] + 'px'; });
+    for (var i = 0; i < N - 1; i++) {
+      var x1, y1, x2, y2, c1, c2;
+      if (!portrait) {
+        x1 = P[i][0] + W; y1 = P[i][1] + H / 2; x2 = P[i + 1][0]; y2 = P[i + 1][1] + H / 2;
+        var dx = (x2 - x1) * .5; c1 = [x1 + dx, y1]; c2 = [x2 - dx, y2];
+      } else {
+        x1 = P[i][0] + W / 2; y1 = P[i][1] + H; x2 = P[i + 1][0] + W / 2; y2 = P[i + 1][1];
+        var dy = (y2 - y1) * .5; c1 = [x1, y1 + dy]; c2 = [x2, y2 - dy];
+      }
+      paths[i].setAttribute('d', 'M' + x1 + ' ' + y1 + 'C' + c1[0] + ' ' + c1[1] + ' ' + c2[0] + ' ' + c2[1] + ' ' + x2 + ' ' + y2);
+      lens[i] = paths[i].getTotalLength();
+    }
+    var minX = Math.min.apply(null, P.map(function (p) { return p[0]; })), maxX = Math.max.apply(null, P.map(function (p) { return p[0]; })) + W;
+    var minY = Math.min.apply(null, P.map(function (p) { return p[1]; })), maxY = Math.max.apply(null, P.map(function (p) { return p[1]; })) + H;
+    fitS = Math.min(W * .9 / (maxX - minX), H * .76 / (maxY - minY));
+    ovC = [(minX + maxX) / 2, (minY + maxY) / 2];
+    world.style.setProperty('--kov', (1 / fitS).toFixed(3));
+    if (!busy) snap();
+  }
+
+  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  /* ---------- Active station: HUD, nav, inert, theme, trace ---------- */
+  var traceKick = 0, onTrace = false;
+  function setActive(i, noHash) {
+    cur = i;
+    sts.forEach(function (s, k) {
+      s.classList.toggle('is-active', k === i);
+      if (k === i) s.removeAttribute('inert'); else s.setAttribute('inert', '');
+    });
+    root.classList.toggle('st-inv', i === N - 1 && !overview);
+    routeEl.innerHTML = '<span class="v">GET</span> ' + ROUTE[i] + '<span class="ok">200 OK</span>';
+    railLis.forEach(function (li, k) { li.classList.toggle('is-cur', k === i); li.classList.toggle('is-done', k < i); });
+    navLinks.forEach(function (a, k) { a.classList.toggle('is-active', k === i); });
+    prevBtn.disabled = i === 0; nextBtn.disabled = i === N - 1;
+    if (!noHash) { try { history.replaceState(null, '', HASH[i] ? '#' + HASH[i] : location.pathname + location.search); } catch (e) {} }
+    clearTimeout(traceKick);
+    onTrace = i === 2;
+    if (onTrace) traceKick = setTimeout(function () { run(scen); }, reduce ? 0 : 900); else clearTimers();
+  }
+
+  function setOverviewUI(on) {
+    overview = on; world.classList.toggle('is-overview', on);
+    root.classList.toggle('st-inv', !on && cur === N - 1);
+    mapBtn.setAttribute('aria-pressed', String(on));
+    if (on) { sts.forEach(function (s) { s.removeAttribute('inert'); }); }
+  }
+
+  /* ---------- Flight ---------- */
+  function fly(to, o) {
+    o = o || {};
+    var toOv = !!o.overview, fromOv = overview;
+    if (busy) return;
+    if (!toOv && to === cur && !fromOv) return;
+    var tc = toOv ? ovC : C[to], ts = toOv ? fitS : 1;
+    var from = { x: cam.x, y: cam.y, s: cam.s };
+    var dist = toOv ? 0 : Math.abs(to - cur);
+    var amp = (toOv || fromOv) ? 0 : (dist > 1 ? .56 : .36);
+    var dur = reduce ? 0 : ((toOv || fromOv) ? 1100 : (dist > 1 ? 1900 : 1350));
+    var adj = !toOv && !fromOv && dist === 1, fwd = to > cur, wi = adj ? Math.min(cur, to) : -1;
+    var swapped = false, t0 = performance.now();
+    busy = true; d.body.classList.add('is-flying'); root.classList.add('used');
+    if (toOv) setOverviewUI(true);
+    if (fromOv) setOverviewUI(false);
+    function done() {
+      cam.x = tc[0]; cam.y = tc[1]; cam.s = ts; apply();
+      packet.classList.remove('on'); busy = false; d.body.classList.remove('is-flying');
+      if (!toOv && !swapped) setActive(to);
+      guard = true; lastWheel = performance.now();
+    }
+    function frame(now) {
+      var t = dur ? Math.min(1, (now - t0) / dur) : 1, e = ease(t);
+      cam.x = from.x + (tc[0] - from.x) * e; cam.y = from.y + (tc[1] - from.y) * e;
+      cam.s = (from.s + (ts - from.s) * e) * (1 - amp * Math.sin(Math.PI * t));
+      apply();
+      if (adj) {
+        var pt = paths[wi].getPointAtLength((fwd ? e : 1 - e) * lens[wi]);
+        packet.setAttribute('cx', pt.x); packet.setAttribute('cy', pt.y); packet.classList.add('on');
+      }
+      if (!swapped && t >= .5 && !toOv) { swapped = true; setActive(to); }
+      if (t < 1) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
+  }
+  function toggleOverview() { if (busy) return; if (overview) fly(cur); else fly(cur, { overview: true }); }
+
+  function nudge(dir) {
+    if (busy || reduce) return; busy = true;
+    var t0 = performance.now();
+    (function f(now) {
+      var t = Math.min(1, (now - t0) / 460), o = Math.sin(Math.PI * t) * 24 * dir;
+      cam.x = C[cur][0] + (portrait ? 0 : o); cam.y = C[cur][1] + (portrait ? o : 0); apply();
+      if (t < 1) requestAnimationFrame(f); else { cam.x = C[cur][0]; cam.y = C[cur][1]; apply(); busy = false; }
+    })(t0);
+  }
+  function step(dir) {
+    if (busy) return;
+    if (overview) { fly(cur); return; }
+    var to = Math.max(0, Math.min(N - 1, cur + dir));
+    if (to === cur) { nudge(dir); return; }
+    root.classList.add('used'); fly(to);
+  }
+
+  /* ---------- Input: click / wheel / keys / touch ---------- */
+  d.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('[data-go]');
+    if (!g) return;
+    e.preventDefault();
+    var i = +g.getAttribute('data-go');
+    var cs = g.getAttribute('data-case'); if (cs) selectCase(cs);
+    setMenu(false);
+    if (busy) return;
+    if (i === cur && overview) fly(i); else fly(i);
+  });
+  prevBtn.addEventListener('click', function () { step(-1); });
+  nextBtn.addEventListener('click', function () { step(1); });
+  mapBtn.addEventListener('click', toggleOverview);
+
+  function bodyOf(el) { while (el && el !== d.body) { if (el.classList && el.classList.contains('station__body')) return el; el = el.parentNode; } return null; }
+  var lastWheel = 0, guard = false;
+  window.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || d.body.classList.contains('menu-open')) return;
+    var now = performance.now(), gap = now - lastWheel; lastWheel = now;
+    var dom = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(dom) < 4) return;
+    if (Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+      var b = bodyOf(e.target);
+      if (b && b.scrollHeight > b.clientHeight + 2) {
+        if (dom > 0 && b.scrollTop + b.clientHeight < b.scrollHeight - 2) return;
+        if (dom < 0 && b.scrollTop > 2) return;
+      }
+    }
+    if (busy) { guard = true; return; }
+    if (guard && gap < 120) return;
+    guard = false;
+    if (Math.abs(dom) < 14) return;
+    step(dom > 0 ? 1 : -1); guard = true;
+  }, { passive: true });
+
+  d.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    var tn = e.target && e.target.tagName, k = e.key;
+    if (tn === 'INPUT' || tn === 'TEXTAREA') return;
+    if (k === 'Escape') { if (d.body.classList.contains('menu-open')) setMenu(false); else if (overview) fly(cur); return; }
+    if ((k === ' ' || k === 'Enter') && (tn === 'BUTTON' || tn === 'A')) return;
+    if (k === 'm' || k === 'M') { toggleOverview(); return; }
+    if (k === 'Home') { e.preventDefault(); fly(0); return; }
+    if (k === 'End') { e.preventDefault(); fly(N - 1); return; }
+    var dir = 0, vertical = false;
+    if (k === 'ArrowRight') dir = 1; else if (k === 'ArrowLeft') dir = -1;
+    else if (k === 'ArrowDown' || k === 'PageDown' || k === ' ') { dir = 1; vertical = true; }
+    else if (k === 'ArrowUp' || k === 'PageUp') { dir = -1; vertical = true; }
+    if (!dir) return;
+    e.preventDefault();
+    if (vertical && !overview) {
+      var b = $('.station.is-active .station__body');
+      if (b && b.scrollHeight > b.clientHeight + 2 &&
+          ((dir > 0 && b.scrollTop + b.clientHeight < b.scrollHeight - 2) || (dir < 0 && b.scrollTop > 2))) {
+        b.scrollBy({ top: dir * b.clientHeight * .8, behavior: reduce ? 'auto' : 'smooth' }); return;
+      }
+    }
+    step(dir);
+  });
+
+  var tsx = 0, tsy = 0, tst = 0, atTop = true, atBot = true, tHS = false;
+  d.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    var t = e.touches[0]; tsx = t.clientX; tsy = t.clientY; tst = Date.now();
+    var b = bodyOf(e.target);
+    atTop = !b || b.scrollTop <= 2; atBot = !b || b.scrollTop + b.clientHeight >= b.scrollHeight - 2;
+    tHS = !!(e.target.closest && e.target.closest('.md__list'));
+  }, { passive: true });
+  d.addEventListener('touchend', function (e) {
+    var t = e.changedTouches[0], dx = t.clientX - tsx, dy = t.clientY - tsy, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 56 || Date.now() - tst > 900) return;
+    if (ay > ax) { if (dy < 0 ? !atBot : !atTop) return; step(dy < 0 ? 1 : -1); }
+    else { if (tHS) return; step(dx < 0 ? 1 : -1); }
+  }, { passive: true });
+
+  window.addEventListener('hashchange', function () {
+    var i = HASH.indexOf(location.hash.slice(1)); if (i >= 0 && i !== cur && !busy) fly(i);
+  });
+  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(layout, 80); });
 
   /* ============================================================
      Request trace — illustrative path through each kind of system
@@ -171,25 +355,26 @@
         { n: 'Ledger', s: 'invoice · cashbox entry', ms: 31, who: 'ledger', t: 'invoice issued · cashbox entry posted' },
         { n: 'Reports', s: 'daily totals', ms: 37, who: 'reports', t: 'daily totals refreshed' }
       ] },
-    { tab: 'Apadana', verb: 'POST', path: '/checkout', code: '302 Found', cls: 'redir', ms: 34, id: 'apadana',
-      desc: { en: 'Checkout in the store: the cart is validated, the order is created, and the customer is handed over to the payment flow.',
-              fa: 'تسویه‌حساب در فروشگاه: سبد خرید بررسی می‌شود، سفارش ساخته می‌شود و مشتری به فرآیند پرداخت منتقل می‌شود.' },
+    { tab: 'HAMSUO', verb: 'POST', path: '/api/rides/<id>/offers/', code: '201 Created', cls: 'ok', ms: 38, id: 'hamsuo',
+      desc: { en: 'A driver answers a ride request with a price: the offer is validated against his daily quota, stored, and pushed to the passenger in real time over WebSocket.',
+              fa: 'راننده برای درخواست سفر پیشنهاد قیمت می‌دهد: پیشنهاد با سهمیه روزانه او سنجیده و ذخیره می‌شود و از طریق WebSocket بلافاصله به مسافر می‌رسد.' },
       nodes: [
-        { n: 'Browser', s: 'Blade storefront', ms: 0, who: 'browser', t: 'POST /checkout' },
-        { n: 'Laravel', s: 'cart · auth', ms: 9, who: 'laravel', t: 'cart valid · user authenticated' },
-        { n: 'MySQL', s: 'order created', ms: 22, who: 'mysql', t: 'COMMIT · order created' },
-        { n: 'Payment', s: 'gateway hand-off', ms: 30, who: 'payment', t: 'redirect → payment flow' }
+        { n: 'Driver app', s: 'price offer', ms: 0, who: 'client', t: 'POST /api/rides/42/offers/' },
+        { n: 'Django · DRF', s: 'auth · daily quota', ms: 8, who: 'drf', t: 'token ok · quota available' },
+        { n: 'PostgreSQL · PostGIS', s: 'offer stored · distance check', ms: 21, who: 'postgres', t: 'COMMIT · offer saved' },
+        { n: 'Redis · Channels', s: 'channel layer', ms: 29, who: 'channels', t: 'group_send ride_42' },
+        { n: 'Passenger', s: 'WebSocket push', ms: 36, who: 'ws', t: 'new offer received live' }
       ] }
   ];
 
   var tabsEl = $('.tabs'), nodesEl = $('#trNodes'), logEl = $('#trLog'), statEl = $('#trStatus'), pathEl = $('#trPath'), descEl = $('#trDesc'), linkEl = $('#trLink'), verbEl = $('.trace__req .verb');
-  var cur = 0, timers = [], auto = true, visible = false;
+  var scen = 0, timers = [], auto = true;
   SCEN.forEach(function (s, i) {
     var b = d.createElement('button'); b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab'); b.textContent = s.tab;
     b.addEventListener('click', function () { auto = false; run(i); });
     tabsEl.appendChild(b);
   });
-  function updateDesc() { descEl.textContent = SCEN[cur].desc[lang]; }
+  function updateDesc() { descEl.textContent = SCEN[scen].desc[lang]; }
   function pad(s, n) { while (s.length < n) s += ' '; return s; }
   function line(ms, who, text, cls) {
     var t = '+' + ('000' + ms).slice(-3) + 'ms';
@@ -199,11 +384,11 @@
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
 
   function build(i) {
-    cur = i; var s = SCEN[i];
+    scen = i; var s = SCEN[i];
     $$('.tab', tabsEl).forEach(function (b, k) { b.setAttribute('aria-selected', String(k === i)); });
     verbEl.textContent = s.verb; pathEl.textContent = s.path;
     statEl.textContent = '…'; statEl.className = 'status';
-    linkEl.setAttribute('href', '#case-' + s.id);
+    linkEl.setAttribute('data-case', s.id);
     updateDesc(); logEl.innerHTML = '';
     nodesEl.style.setProperty('--n', s.nodes.length);
     nodesEl.innerHTML = s.nodes.map(function (n) {
@@ -212,12 +397,12 @@
   }
   function run(i) {
     clearTimers(); build(i); var s = SCEN[i];
-    var els = $$('.node', nodesEl), STEP = 680, START = 380;
+    var els = $$('.node', nodesEl), STEP = 680, START = 300;
     function finish() {
       statEl.textContent = s.code + ' · ' + s.ms + ' ms'; statEl.className = 'status ' + s.cls;
       line(s.ms, 'response', s.code, s.cls === 'ok' ? 'ok' : 'hl');
       if (s.tail) later(function () { line(s.tail.ms, s.tail.who, s.tail.t); }, 600);
-      if (auto && visible) later(function () { run((cur + 1) % SCEN.length); }, 5200);
+      if (auto && onTrace) later(function () { run((scen + 1) % SCEN.length); }, 5200);
     }
     if (reduce) {
       els.forEach(function (e) { e.classList.add('is-done'); });
@@ -229,73 +414,17 @@
     }
     s.nodes.forEach(function (n, k) {
       later(function () {
-        if (k > 0) els[k - 1].classList.replace('is-active', 'is-done') || els[k - 1].classList.add('is-done');
+        if (k > 0) { els[k - 1].classList.remove('is-active'); els[k - 1].classList.add('is-done'); }
         els[k].classList.add('is-active');
         line(n.ms, n.who, n.t);
-        if (k === s.nodes.length - 1) later(function () { els[k].classList.replace('is-active', 'is-done'); finish(); }, STEP * .7);
+        if (k === s.nodes.length - 1) later(function () { els[k].classList.remove('is-active'); els[k].classList.add('is-done'); finish(); }, STEP * .7);
       }, START + k * STEP);
     });
   }
-  $('#trReplay').addEventListener('click', function () { auto = false; run(cur); });
-  if ('IntersectionObserver' in window) {
-    var tio = new IntersectionObserver(function (es) {
-      var was = visible; visible = es[0].isIntersecting;
-      if (visible && !was && !started) { started = true; run(0); }
-      else if (visible && !was && auto && statEl.classList.contains('ok') || visible && !was && auto && statEl.classList.contains('redir')) { run((cur + 1) % SCEN.length); }
-      if (!visible) clearTimers();
-    }, { threshold: 0.35 });
-    var started = false;
-    tio.observe($('#trace'));
-  } else { visible = true; run(0); }
+  $('#trReplay').addEventListener('click', function () { auto = false; run(scen); });
   build(0);
 
-  /* ============================================================
-     Smooth inertial scroll (desktop wheel) + anchors
-     ============================================================ */
-  var curY = window.scrollY, target = curY, running = false, OFFSET = 76;
-  var maxScroll = function () { return Math.max(0, root.scrollHeight - window.innerHeight); };
-  var clamp = function (v) { return Math.min(maxScroll(), Math.max(0, v)); };
-  var go = null;
-  if (fine && !reduce) {
-    root.style.scrollBehavior = 'auto';
-    var step = function () {
-      var diff = target - curY;
-      if (Math.abs(diff) < 0.4) { curY = target; window.scrollTo(0, curY); running = false; return; }
-      curY += diff * 0.085; window.scrollTo(0, curY); requestAnimationFrame(step);
-    };
-    go = function (y) { target = clamp(y); if (!running) { running = true; curY = window.scrollY; requestAnimationFrame(step); } };
-    window.addEventListener('wheel', function (e) {
-      if (e.ctrlKey || e.defaultPrevented || d.body.classList.contains('menu-open')) return;
-      e.preventDefault();
-      var dy = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
-      if (!running) { curY = window.scrollY; target = curY; }
-      go(target + dy * 0.95);
-    }, { passive: false });
-    window.addEventListener('scroll', function () { if (!running) { curY = target = window.scrollY; } }, { passive: true });
-    window.addEventListener('resize', function () { target = clamp(target); });
-    d.addEventListener('keydown', function (e) {
-      var t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
-      var map = { ArrowDown: 80, ArrowUp: -80, PageDown: window.innerHeight * .85, PageUp: -window.innerHeight * .85, ' ': e.shiftKey ? -window.innerHeight * .85 : window.innerHeight * .85 };
-      if (e.key in map && !(t === 'BUTTON' && e.key === ' ')) { e.preventDefault(); go((running ? target : window.scrollY) + map[e.key]); }
-      else if (e.key === 'Home') { e.preventDefault(); go(0); } else if (e.key === 'End') { e.preventDefault(); go(maxScroll()); }
-    });
-  }
-  d.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a[href^="#"]');
-    if (!a) return;
-    var href = a.getAttribute('href');
-    if (href === '#') return;
-    var el = d.getElementById(href.slice(1));
-    if (!el) return;
-    if (!go) return; /* native smooth scroll handles it */
-    e.preventDefault();
-    go(href === '#top' ? 0 : el.getBoundingClientRect().top + window.scrollY - OFFSET);
-    history.replaceState(null, '', href);
-  });
-
-  /* ============================================================
-     Cursor — quiet dot + lagging ring (desktop)
-     ============================================================ */
+  /* ---------- Cursor: quiet dot + lagging ring (desktop) ---------- */
   if (fine && !reduce) {
     var dot = d.createElement('div'), ring = d.createElement('div');
     dot.className = 'cur-dot'; ring.className = 'cur-ring';
@@ -308,7 +437,7 @@
       if (!seen) { seen = true; rx = mx; ry = my; d.body.classList.add('cur-on'); }
       dot.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
       var t = e.target;
-      d.body.classList.toggle('cur-link', !!(t.closest && t.closest('a, button, .row__head')));
+      d.body.classList.toggle('cur-link', !!(t.closest && t.closest('a, button, [role="tab"], .station__tag')));
     }, { passive: true });
     d.addEventListener('pointerdown', function () { d.body.classList.add('cur-down'); });
     d.addEventListener('pointerup', function () { d.body.classList.remove('cur-down'); });
@@ -320,4 +449,12 @@
       requestAnimationFrame(follow);
     })();
   }
+
+  /* ---------- Boot ---------- */
+  layout();
+  var start = Math.max(0, HASH.indexOf(location.hash.slice(1)));
+  cur = start; snap();
+  sts.forEach(function (s, k) { if (k !== start) s.setAttribute('inert', ''); });
+  setTimeout(function () { setActive(start, true); }, 80);
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { layout(); });
 })();

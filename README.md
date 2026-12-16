@@ -1,28 +1,19 @@
-# Mohammadhossein Maharlooei — Portfolio
+# Mohammadhossein Maharlooei — Portfolio ("System Map")
 
-Bilingual (EN / فارسی, RTL-aware), light/dark, framework-free (HTML, CSS, vanilla JS).
-**No external requests** — fonts and everything else are local, so it loads on any network.
+A non-scrolling portfolio: six stations on a map, a camera flies between them. Vanilla HTML/CSS/JS, no external requests (fonts bundled), EN/FA (RTL), light/dark.
 
-## 1. Add your résumé (the only thing you must do)
-Open `js/config.js` and paste your Google Drive link:
+## Set your résumé link
+Open `js/config.js` and paste your Google Drive share link:
+`window.RESUME_URL = "https://drive.google.com/file/d/XXXX/view?usp=sharing";`
+(The file must be shared as "Anyone with the link". It is converted to a direct download automatically.)
 
-```js
-window.RESUME_URL = "https://drive.google.com/file/d/XXXXXXXX/view?usp=sharing";
-```
-In Drive set the file to **Anyone with the link → Viewer**. All "Résumé / Download" buttons then download the PDF directly.
+## Navigation
+Wheel / swipe / arrow keys / PageUp-PageDown / Home / End · `M` = map overview · `Esc` = exit overview · deep links: `#work #trace #about #experience #contact`.
 
-## 2. Run
-Open `index.html` in a browser.
+## Deploy (GitHub Pages)
+Push the folder contents to a repo → Settings → Pages → deploy from branch. After deploy, make the `og:image` / `og:url` tags in `index.html` absolute URLs.
 
-## 3. Deploy (GitHub Pages)
-Push the folder → Settings → Pages → Deploy from a branch → `main` / root. All paths are relative.
-After deploying, edit `og:image` in `index.html` to the absolute URL
-(`https://<user>.github.io/<repo>/assets/images/og.png`) so link previews show the card.
+## Editing content
+`index.html` is generated; edit text directly in it (EN in `.en` elements, FA in `.fa`). The request-trace scenarios are in `js/main.js` (`SCEN`) and are illustrative — adjust to match reality.
 
-## Edit content
-`index.html` is generated markup: each text has an English and a Persian twin (`class="en"` / `class="fa"`) next to each other — edit both.
-Request-trace scenarios live at the top of the trace section in `js/main.js` (`SCEN`).
-Colours/spacing: CSS variables at the top of `css/style.css`.
-
-## Credits
-Fonts (SIL OFL): Instrument Serif, Geist, Geist Mono, Vazirmatn — licences in `assets/fonts/`.
+Fonts: Instrument Serif, Geist, Geist Mono, Vazirmatn (OFL licenses in `assets/fonts`).
